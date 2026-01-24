@@ -15,14 +15,11 @@ endif()
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
-add_compile_options(-Os -ffunction-sections -fdata-sections -fno-rtti)
+add_compile_options(-Os -g0 -ffunction-sections -fdata-sections)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(Boost_NO_BOOST_CMAKE ON)
-
-add_definitions(-DBOOST_ASIO_HEADER_ONLY)
-add_definitions(-DBOOST_ERROR_CODE_HEADER_ONLY)
 
 find_package(Boost REQUIRED)
 find_package(OpenSSL REQUIRED)
@@ -36,6 +33,11 @@ add_library(${PROJECT_NAME}
     src/hieuxyz/rpc/HieuxyzRPC.cpp
     src/hieuxyz/rpc/ImageService.cpp
     src/hieuxyz/rpc/RpcImage.cpp
+)
+
+target_compile_definitions(${PROJECT_NAME} PUBLIC
+    BOOST_ASIO_HEADER_ONLY
+    BOOST_ERROR_CODE_HEADER_ONLY
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC
