@@ -29,10 +29,25 @@ std::string HieuxyzRPC::sanitize(const std::string& str, size_t len) {
 
 std::string HieuxyzRPC::get_currentStatus() const { return status; }
 
-HieuxyzRPC& HieuxyzRPC::setName(const std::string& name) { activity.name = sanitize(name); return *this; }
-HieuxyzRPC& HieuxyzRPC::setDetails(const std::string& details) { activity.details = sanitize(details); return *this; }
-HieuxyzRPC& HieuxyzRPC::setState(const std::string& state) { activity.state = sanitize(state); return *this; }
-HieuxyzRPC& HieuxyzRPC::setType(int type) { activity.type = type; return *this; }
+HieuxyzRPC& HieuxyzRPC::setName(const std::string& name) { 
+    activity.name = sanitize(name); 
+    return *this; 
+}
+
+HieuxyzRPC& HieuxyzRPC::setDetails(const std::string& details) { 
+    activity.details = sanitize(details); 
+    return *this; 
+}
+
+HieuxyzRPC& HieuxyzRPC::setState(const std::string& state) { 
+    activity.state = sanitize(state); 
+    return *this; 
+}
+
+HieuxyzRPC& HieuxyzRPC::setType(int type) { 
+    activity.type = type; 
+    return *this; 
+}
 
 HieuxyzRPC& HieuxyzRPC::setTimestamps(std::optional<uint64_t> start, std::optional<uint64_t> end) {
     activity.timestamps = ActivityTimestamps{start, end};
@@ -49,6 +64,7 @@ HieuxyzRPC& HieuxyzRPC::setLargeImage(std::shared_ptr<RpcImage> img, std::option
     pendingAssets.large_text = text ? std::optional<std::string>(sanitize(*text)) : std::nullopt;
     return *this;
 }
+
 HieuxyzRPC& HieuxyzRPC::setLargeImage(const std::string& source, std::optional<std::string> text) {
     return setLargeImage(RpcImage::from_string(source), text);
 }
@@ -58,6 +74,7 @@ HieuxyzRPC& HieuxyzRPC::setSmallImage(std::shared_ptr<RpcImage> img, std::option
     pendingAssets.small_text = text ? std::optional<std::string>(sanitize(*text)) : std::nullopt;
     return *this;
 }
+
 HieuxyzRPC& HieuxyzRPC::setSmallImage(const std::string& source, std::optional<std::string> text) {
     return setSmallImage(RpcImage::from_string(source), text);
 }
@@ -89,9 +106,88 @@ HieuxyzRPC& HieuxyzRPC::addButton(const std::string& label, const std::string& u
     return *this;
 }
 
-HieuxyzRPC& HieuxyzRPC::setApplicationId(const std::string& id) { applicationId = id; return *this; }
-HieuxyzRPC& HieuxyzRPC::setStatus(const std::string& st) { status = st; return *this; }
-HieuxyzRPC& HieuxyzRPC::setPlatform(const std::string& pf) { activity.platform = pf; return *this; }
+HieuxyzRPC& HieuxyzRPC::setApplicationId(const std::string& id) { 
+    applicationId = id; 
+    return *this; 
+}
+
+HieuxyzRPC& HieuxyzRPC::setStatus(const std::string& st) { 
+    status = st; 
+    return *this; 
+}
+
+HieuxyzRPC& HieuxyzRPC::setPlatform(const std::string& pf) { 
+    activity.platform = pf; 
+    return *this; 
+}
+
+HieuxyzRPC& HieuxyzRPC::setFlags(uint32_t flags) {
+    activity.flags = flags;
+    return *this;
+}
+
+HieuxyzRPC& HieuxyzRPC::setSyncId(const std::string& syncId) {
+    activity.sync_id = syncId;
+    return *this;
+}
+
+HieuxyzRPC& HieuxyzRPC::setSecrets(std::optional<std::string> join, std::optional<std::string> spectate, std::optional<std::string> match) {
+    activity.secrets = ActivitySecrets{join, spectate, match};
+    return *this;
+}
+
+HieuxyzRPC& HieuxyzRPC::setInstance(bool instance) {
+    activity.instance = instance;
+    return *this;
+}
+
+HieuxyzRPC& HieuxyzRPC::clearDetails() {
+    activity.details = std::nullopt;
+    return *this;
+}
+
+HieuxyzRPC& HieuxyzRPC::clearState() {
+    activity.state = std::nullopt;
+    return *this;
+}
+
+HieuxyzRPC& HieuxyzRPC::clearTimestamps() {
+    activity.timestamps = std::nullopt;
+    return *this;
+}
+
+HieuxyzRPC& HieuxyzRPC::clearParty() {
+    activity.party = std::nullopt;
+    return *this;
+}
+
+HieuxyzRPC& HieuxyzRPC::clearButtons() {
+    activity.buttons = std::nullopt;
+    activity.metadata = std::nullopt;
+    return *this;
+}
+
+HieuxyzRPC& HieuxyzRPC::clearSecrets() {
+    activity.secrets = std::nullopt;
+    return *this;
+}
+
+HieuxyzRPC& HieuxyzRPC::clearInstance() {
+    activity.instance = std::nullopt;
+    return *this;
+}
+
+HieuxyzRPC& HieuxyzRPC::clearLargeImage() {
+    pendingAssets.large_image = nullptr;
+    pendingAssets.large_text = std::nullopt;
+    return *this;
+}
+
+HieuxyzRPC& HieuxyzRPC::clearSmallImage() {
+    pendingAssets.small_image = nullptr;
+    pendingAssets.small_text = std::nullopt;
+    return *this;
+}
 
 void HieuxyzRPC::build() { onUpdate(); }
 void HieuxyzRPC::updateRPC() { build(); }
@@ -103,6 +199,13 @@ void HieuxyzRPC::clear() {
     status = "online";
     utils::logger::info("RPC cleared.");
     onUpdate();
+}
+
+void HieuxyzRPC::clearCache() {
+    std::lock_guard<std::mutex> lock(cacheMutex);
+    resolvedAssetsCache.clear();
+    applicationAssetsCache.clear();
+    utils::logger::info("RPC Asset cache has been cleared.");
 }
 
 std::optional<uint64_t> HieuxyzRPC::getExpiryTime(const std::string& assetKey) {
@@ -125,7 +228,6 @@ std::string HieuxyzRPC::renewAssetIfNeeded(const std::string& cacheKey, const st
     if (expiry && *expiry < now + 3600000) {
         size_t pos = assetKey.find("mp:attachments/");
         if (pos != std::string::npos) {
-            // utils::logger::info("Renewing asset: " + assetKey);
             std::string path = assetKey.substr(pos + 15);
             auto newId = imageService.renewImage(path);
             if (newId) {
@@ -223,13 +325,11 @@ std::optional<Activity> HieuxyzRPC::buildActivity() {
 
     finalActivity.application_id = applicationId;
     if(finalActivity.name.empty()) finalActivity.name = "hieuxyzRPC";
-    
-    if(finalActivity.details || finalActivity.state || finalActivity.assets) {
+    if(finalActivity.details || finalActivity.state || finalActivity.assets || finalActivity.party || finalActivity.timestamps) {
         return finalActivity;
     }
-    if(finalActivity.name == "hieuxyzRPC") return std::nullopt;
-
-    return finalActivity;
+    if(finalActivity.name != "hieuxyzRPC") return finalActivity;
+    return std::nullopt;
 }
 
 }

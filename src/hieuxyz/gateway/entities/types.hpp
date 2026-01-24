@@ -10,6 +10,25 @@ namespace hieuxyz::gateway::entities {
 
 using json = nlohmann::json;
 
+/**
+ * @brief Flags for activities, used with `.setFlags()`.
+ * Represents bitwise flags for the activity.
+ */
+struct ActivityFlags {
+    static constexpr uint32_t INSTANCE = 1 << 0;
+    static constexpr uint32_t JOIN = 1 << 1;
+    static constexpr uint32_t SPECTATE = 1 << 2;
+    static constexpr uint32_t JOIN_REQUEST = 1 << 3;
+    static constexpr uint32_t SYNC = 1 << 4;
+    static constexpr uint32_t PLAY = 1 << 5;
+    static constexpr uint32_t PARTY_PRIVACY_FRIENDS = 1 << 6;
+    static constexpr uint32_t PARTY_PRIVACY_VOICE_CHANNEL = 1 << 7;
+    static constexpr uint32_t EMBEDDED = 1 << 8;
+};
+
+/**
+ * @brief Enum representing the type of activity.
+ */
 enum class ActivityType : int {
     Playing = 0,
     Streaming = 1,
@@ -19,14 +38,17 @@ enum class ActivityType : int {
     Competing = 5
 };
 
+/**
+ * @brief User flags in Discord (Badges).
+ */
 enum UserFlags : uint64_t {
     STAFF = 1 << 0,
     PARTNER = 1 << 1,
     HYPESQUAD = 1 << 2,
     BUG_HUNTER_LEVEL_1 = 1 << 3,
-    HYPESQUAD_ONLINE_HOUSE_1 = 1 << 6,
-    HYPESQUAD_ONLINE_HOUSE_2 = 1 << 7,
-    HYPESQUAD_ONLINE_HOUSE_3 = 1 << 8,
+    HYPESQUAD_ONLINE_HOUSE_1 = 1 << 6, // Bravery
+    HYPESQUAD_ONLINE_HOUSE_2 = 1 << 7, // Brilliance
+    HYPESQUAD_ONLINE_HOUSE_3 = 1 << 8, // Balance
     PREMIUM_EARLY_SUPPORTER = 1 << 9,
     TEAM_PSEUDO_USER = 1 << 10,
     BUG_HUNTER_LEVEL_2 = 1 << 14,

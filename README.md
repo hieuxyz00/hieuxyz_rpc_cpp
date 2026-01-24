@@ -205,12 +205,21 @@ Builder class for Rich Presence. Methods are chainable.
 - `.setDetails(string)`: Activity details.
 - `.setState(string)`: Activity state.
 - `.setType(int)`: 0 (Play), 1 (Stream), 2 (Listen), 3 (Watch), 5 (Compete).
-- `.setTimestamps(start, end)`: Unix timestamps in ms (use `std::nullopt` for none).
+- `.setTimestamps(start, end)`: Unix timestamps in ms.
+- `.setParty(current, max, id)`: Set party size and ID.
 - `.setLargeImage(source, text)`: `source` can be a URL, Asset Key, or `RpcImage`.
 - `.setSmallImage(source, text)`: Same as above.
 - `.setButtons(vector<pair<string, string>>)`: List of {Label, URL}.
 - `.setApplicationId(string)`: Custom App ID.
-- `.build()` / `.updateRPC()`: Sends the payload.
+- `.setFlags(uint32_t)`: Set flags (e.g. `ActivityFlags::INSTANCE`).
+- `.setSecrets(join, spectate, match)`: Set secrets for game invites.
+- `.setSyncId(string)`: Set Sync ID (Spotify).
+- `.setInstance(bool)`: Mark as game instance.
+
+- `.clearDetails()`, `.clearState()`, `.clearTimestamps()`, `.clearParty()`, `.clearButtons()`, `.clearSecrets()`, `.clearInstance()`, `.clearLargeImage()`, `.clearSmallImage()`.
+
+- `.build()` / `.updateRPC()`: Sends the payload to Discord.
+- `.clear()`: Resets the entire RPC state.
 
 ## Building the Project
 
