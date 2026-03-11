@@ -205,6 +205,7 @@ void HieuxyzRPC::clearCache() {
     std::lock_guard<std::mutex> lock(cacheMutex);
     resolvedAssetsCache.clear();
     applicationAssetsCache.clear();
+    assetMessageIds.clear();
     utils::logger::info("RPC Asset cache has been cleared.");
 }
 
@@ -226,16 +227,38 @@ std::string HieuxyzRPC::renewAssetIfNeeded(const std::string& cacheKey, const st
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
     
     if (expiry && *expiry < now + 3600000) {
-        size_t pos = assetKey.find("mp:attachments/");
-        if (pos != std::string::npos) {
-            std::string path = assetKey.substr(pos + 15);
-            auto newId = imageService.renewImage(path);
-            if (newId) {
-                std::lock_guard<std::mutex> lock(cacheMutex);
-                resolvedAssetsCache[cacheKey] = *newId;
-                return *newId;
-            }
+        std::string messageId;
+        {
+            std::lock_guard<std::mutex> lock(cacheMutex);
+            if(assetMessageIds.count(cacheKey)) messageId = assetMessageIds[cacheKey];
         }
+
+        if(!messageId.empty()) {
+            size_t pos = assetKey.find("mp:attachments/");
+            if (pos != std::string::npos) {
+                // assetKey = mp:attachments/CHANNEL/ATT_ID/FILENAME
+                std::string path = assetKey.substr(pos + 15);
+                size_t firstSlash = path.find('/');
+                if(firstSlash != std::string::npos) {
+                    std::string channelId = path.substr(0, firstSlash);
+                    size_t lastSlash = path.rfind('/');
+                    std::string filename = path.substr(lastSlash + 1);
+                    size_t qPos = filename.find('?');
+                    if(qPos != std::string::npos) filename = filename.substr(0, qPos);
+
+                    std::string renewId = channelId + "/" + messageId + "/" + filename;
+                    auto newId = imageService.renewImage(renewId);
+                    if (newId) {
+                        std::lock_guard<std::mutex> lock(cacheMutex);
+                        resolvedAssetsCache[cacheKey] = *newId;
+                        return *newId;
+                    }
+                }
+            }
+        } else {
+            utils::logger::warn("Cannot renew asset: Message ID missing for " + cacheKey);
+        }
+        utils::logger::warn("Failed to renew asset, will use old one.");
     }
     return assetKey;
 }
@@ -298,14 +321,21 @@ std::optional<std::string> HieuxyzRPC::resolveImage(std::shared_ptr<RpcImage> im
 
     auto resolved = img->resolve(imageService);
     if(resolved) {
-        if(resolved->find("app_asset:") == 0) {
-            return resolveImage(std::make_shared<ApplicationImage>(resolved->substr(10)));
+        if(resolved->message_id) {
+            std::lock_guard<std::mutex> lock(cacheMutex);
+            assetMessageIds[cacheKey] = *resolved->message_id;
+        }
+
+        std::string assetId = resolved->id;
+        if(assetId.find("app_asset:") == 0) {
+            return resolveImage(std::make_shared<ApplicationImage>(assetId.substr(10)));
         }
         std::lock_guard<std::mutex> lock(cacheMutex);
         if(resolvedAssetsCache.size() >= MAX_CACHE_SIZE) resolvedAssetsCache.erase(resolvedAssetsCache.begin());
-        resolvedAssetsCache[cacheKey] = *resolved;
+        resolvedAssetsCache[cacheKey] = assetId;
+        return assetId;
     }
-    return resolved;
+    return std::nullopt;
 }
 
 std::optional<Activity> HieuxyzRPC::buildActivity() {

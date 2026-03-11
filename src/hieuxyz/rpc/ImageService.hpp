@@ -13,6 +13,11 @@ struct DiscordAsset {
     std::string name;
 };
 
+struct UploadResult {
+    std::string id;
+    std::optional<std::string> message_id;
+};
+
 /**
  * @class ImageService
  * @brief Handles image uploads, external proxying, and asset renewal via HTTP.
@@ -21,15 +26,13 @@ class ImageService {
 public:
     explicit ImageService(std::optional<std::string> apiBaseUrl = std::nullopt);
     ~ImageService();
-
-    std::optional<std::string> getExternalUrl(const std::string& url);
-    std::optional<std::string> uploadImage(const std::string& filePath, const std::string& fileName);
+    std::optional<UploadResult> getExternalUrl(const std::string& url);
+    std::optional<UploadResult> uploadImage(const std::string& filePath, const std::string& fileName);
     std::optional<std::string> renewImage(const std::string& assetId);
     std::vector<DiscordAsset> fetchApplicationAssets(const std::string& applicationId);
 
 private:
     std::string apiBaseUrl;
-    
     static size_t WriteCallback(void* contents, size_t size, size_t nmemb, void* userp);
 };
 

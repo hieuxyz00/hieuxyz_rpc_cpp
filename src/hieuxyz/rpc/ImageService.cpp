@@ -18,7 +18,7 @@ size_t ImageService::WriteCallback(void* contents, size_t size, size_t nmemb, vo
     return size * nmemb;
 }
 
-std::optional<std::string> ImageService::getExternalUrl(const std::string& url) {
+std::optional<UploadResult> ImageService::getExternalUrl(const std::string& url) {
     CURL* curl = curl_easy_init();
     if (!curl) return std::nullopt;
 
@@ -35,7 +35,11 @@ std::optional<std::string> ImageService::getExternalUrl(const std::string& url) 
     if (res == CURLE_OK) {
         try {
             auto j = nlohmann::json::parse(readBuffer);
-            if (j.contains("id")) return j["id"].get<std::string>();
+            if (j.contains("status") && j["status"] == 200 && j.contains("id")) {
+                UploadResult r;
+                r.id = j["id"].get<std::string>();
+                return r;
+            }
         } catch (...) {}
     } else {
         utils::logger::error("CURL getExternalUrl failed: " + std::string(curl_easy_strerror(res)));
@@ -43,7 +47,7 @@ std::optional<std::string> ImageService::getExternalUrl(const std::string& url) 
     return std::nullopt;
 }
 
-std::optional<std::string> ImageService::uploadImage(const std::string& filePath, const std::string& fileName) {
+std::optional<UploadResult> ImageService::uploadImage(const std::string& filePath, const std::string& fileName) {
     if (!std::filesystem::exists(filePath)) {
         utils::logger::error("File not found: " + filePath);
         return std::nullopt;
@@ -79,7 +83,14 @@ std::optional<std::string> ImageService::uploadImage(const std::string& filePath
     if (res == CURLE_OK) {
         try {
             auto j = nlohmann::json::parse(readBuffer);
-            if (j.contains("id")) return j["id"].get<std::string>();
+            if (j.contains("status") && j["status"] == 200 && j.contains("id")) {
+                UploadResult r;
+                r.id = j["id"].get<std::string>();
+                if (j.contains("message_id") && !j["message_id"].is_null()) {
+                    r.message_id = j["message_id"].get<std::string>();
+                }
+                return r;
+            }
         } catch (std::exception& e) {
             utils::logger::error("JSON parse error in uploadImage: " + std::string(e.what()));
         }
@@ -114,7 +125,7 @@ std::optional<std::string> ImageService::renewImage(const std::string& assetId) 
     if (res == CURLE_OK) {
         try {
             auto j = nlohmann::json::parse(readBuffer);
-            if (j.contains("id")) {
+            if (j.contains("status") && j["status"] == 200 && j.contains("id")) {
                 utils::logger::info("Successfully renewed asset: " + assetId);
                 return j["id"].get<std::string>();
             }

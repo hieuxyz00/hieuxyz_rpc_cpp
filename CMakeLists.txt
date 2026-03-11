@@ -1,10 +1,10 @@
 cmake_minimum_required(VERSION 3.20)
-
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(POLICY CMP0167)
     cmake_policy(SET CMP0167 OLD)
 endif()
 
-project(hieuxyz_rpc VERSION 0.0.1 LANGUAGES CXX)
+project(hieuxyz_rpc VERSION 0.0.2 LANGUAGES CXX)
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     option(HIEUXYZ_BUILD_EXAMPLES "Build example applications" ON)

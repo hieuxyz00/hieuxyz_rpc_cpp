@@ -244,6 +244,7 @@ private:
     } pendingAssets;
 
     std::map<std::string, std::string> resolvedAssetsCache;
+    std::map<std::string, std::string> assetMessageIds;
     std::map<std::string, std::map<std::string, std::string>> applicationAssetsCache;
     std::mutex cacheMutex;
     const size_t MAX_CACHE_SIZE = 50;

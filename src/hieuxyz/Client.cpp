@@ -29,7 +29,7 @@ void Client::printAbout() {
  | | | | |  __/ |_| |>  <| |_| |/ /   
  |_| |_|_|\___|\__,_/_/\_\\__, /___|  
                           |___/       
-  hieuxyz_rpc v0.0.1
+  hieuxyz_rpc v0.0.2
   A powerful Discord Rich Presence library for cpp.
   Developed by: hieuxyz
         )" << std::endl;

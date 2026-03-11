@@ -26,13 +26,15 @@ std::shared_ptr<RpcImage> RpcImage::from_string(const std::string& source) {
     return std::make_shared<RawImage>(source);
 }
 
-std::optional<std::string> DiscordImage::resolve(ImageService&) {
-    if (key.find("mp:") == 0) return key;
-    return "mp:" + key;
+std::optional<UploadResult> DiscordImage::resolve(ImageService&) {
+    UploadResult r;
+    if (key.find("mp:") == 0) r.id = key;
+    else r.id = "mp:" + key;
+    return r;
 }
 std::string DiscordImage::getCacheKey() { return "discord:" + key; }
 
-std::optional<std::string> ExternalImage::resolve(ImageService& service) {
+std::optional<UploadResult> ExternalImage::resolve(ImageService& service) {
     return service.getExternalUrl(url);
 }
 std::string ExternalImage::getCacheKey() { return "external:" + url; }
@@ -41,16 +43,18 @@ LocalImage::LocalImage(std::string p, std::optional<std::string> n) : path(std::
     if(n) name = *n;
     else name = std::filesystem::path(path).filename().string();
 }
-std::optional<std::string> LocalImage::resolve(ImageService& service) {
+std::optional<UploadResult> LocalImage::resolve(ImageService& service) {
     return service.uploadImage(path, name);
 }
 std::string LocalImage::getCacheKey() { return "local:" + path; }
 
-std::optional<std::string> RawImage::resolve(ImageService&) { return key; }
+std::optional<UploadResult> RawImage::resolve(ImageService&) { 
+    UploadResult r; r.id = key; return r; 
+}
 std::string RawImage::getCacheKey() { return "raw:" + key; }
 
-std::optional<std::string> ApplicationImage::resolve(ImageService&) {
-    return "app_asset:" + name;
+std::optional<UploadResult> ApplicationImage::resolve(ImageService&) {
+    UploadResult r; r.id = "app_asset:" + name; return r;
 }
 std::string ApplicationImage::getCacheKey() { return "app_asset:" + name; }
 
