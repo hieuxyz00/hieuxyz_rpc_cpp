@@ -1,11 +1,13 @@
 #pragma once
-#include <string>
-#include <optional>
-#include <vector>
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
+#include <optional>
+#include <string>
+#include <vector>
 
 namespace hieuxyz::rpc {
+
+inline constexpr const char* DEFAULT_IMAGE_SERVICE_URL = "https://rpc-api.hieuxyz.workers.dev";
 
 struct DiscordAsset {
     std::string id;
@@ -23,17 +25,20 @@ struct UploadResult {
  * @brief Handles image uploads, external proxying, and asset renewal via HTTP.
  */
 class ImageService {
-public:
-    explicit ImageService(std::optional<std::string> apiBaseUrl = std::nullopt);
+  public:
+    explicit ImageService(std::optional<std::string> apiBaseUrl = std::nullopt,
+                          std::string discordApiBaseUrl = "https://discord.com/api/v10");
     ~ImageService();
     std::optional<UploadResult> getExternalUrl(const std::string& url);
-    std::optional<UploadResult> uploadImage(const std::string& filePath, const std::string& fileName);
+    std::optional<UploadResult> uploadImage(const std::string& filePath,
+                                            const std::string& fileName);
     std::optional<std::string> renewImage(const std::string& assetId);
     std::vector<DiscordAsset> fetchApplicationAssets(const std::string& applicationId);
 
-private:
+  private:
     std::string apiBaseUrl;
+    std::string discordApiBaseUrl;
     static size_t WriteCallback(void* contents, size_t size, size_t nmemb, void* userp);
 };
 
-}
+} // namespace hieuxyz::rpc

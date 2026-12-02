@@ -1,6 +1,7 @@
 #pragma once
-#include <string>
 #include <nlohmann/json.hpp>
+#include <optional>
+#include <string>
 
 namespace hieuxyz::gateway::entities {
 
@@ -26,40 +27,31 @@ struct IdentifyPayload {
     bool compress;
 
     friend void to_json(nlohmann::json& j, const IdentifyPayload& p) {
-        j = nlohmann::json{
-            {"token", p.token},
-            {"capabilities", p.capabilities},
-            {"large_threshold", p.large_threshold},
-            {"properties", {
-                {"os", p.properties.os},
-                {"browser", p.properties.browser},
-                {"device", p.properties.device}
-            }},
-            {"compress", p.compress}
-        };
+        j = nlohmann::json{{"token", p.token},
+                           {"capabilities", p.capabilities},
+                           {"large_threshold", p.large_threshold},
+                           {"properties",
+                            {{"os", p.properties.os},
+                             {"browser", p.properties.browser},
+                             {"device", p.properties.device}}},
+                           {"compress", p.compress}};
     }
 };
 
-inline IdentifyPayload getIdentifyPayload(const std::string& token, const std::optional<ClientProperties>& props) {
-    ClientProperties defaultProps{
-        "Windows",
-        "Discord Client",
-        "hieuxyz_rpc_cpp"
-    };
+inline IdentifyPayload getIdentifyPayload(const std::string& token,
+                                          const std::optional<ClientProperties>& props) {
+    ClientProperties defaultProps{"Windows", "Discord Client", "hieuxyz_rpc_cpp"};
 
     if (props) {
-        if (!props->os.empty()) defaultProps.os = props->os;
-        if (!props->browser.empty()) defaultProps.browser = props->browser;
-        if (!props->device.empty()) defaultProps.device = props->device;
+        if (!props->os.empty())
+            defaultProps.os = props->os;
+        if (!props->browser.empty())
+            defaultProps.browser = props->browser;
+        if (!props->device.empty())
+            defaultProps.device = props->device;
     }
 
-    return {
-        token,
-        65,
-        50,
-        defaultProps,
-        true
-    };
+    return {token, 65, 50, defaultProps, true};
 }
 
-}
+} // namespace hieuxyz::gateway::entities

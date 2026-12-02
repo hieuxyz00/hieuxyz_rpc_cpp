@@ -1,8 +1,8 @@
 #pragma once
-#include <string>
+#include "ImageService.hpp"
 #include <memory>
 #include <optional>
-#include "ImageService.hpp"
+#include <string>
 
 namespace hieuxyz::rpc {
 
@@ -11,7 +11,7 @@ namespace hieuxyz::rpc {
  * @brief Base abstract class for all RPC image types.
  */
 class RpcImage {
-public:
+  public:
     virtual ~RpcImage() = default;
     virtual std::optional<UploadResult> resolve(ImageService& service) = 0;
     virtual std::string getCacheKey() = 0;
@@ -21,7 +21,8 @@ public:
 
 class DiscordImage : public RpcImage {
     std::string key;
-public:
+
+  public:
     explicit DiscordImage(std::string k) : key(std::move(k)) {}
     std::optional<UploadResult> resolve(ImageService&) override;
     std::string getCacheKey() override;
@@ -29,7 +30,8 @@ public:
 
 class ExternalImage : public RpcImage {
     std::string url;
-public:
+
+  public:
     explicit ExternalImage(std::string u) : url(std::move(u)) {}
     std::optional<UploadResult> resolve(ImageService& service) override;
     std::string getCacheKey() override;
@@ -38,7 +40,8 @@ public:
 class LocalImage : public RpcImage {
     std::string path;
     std::string name;
-public:
+
+  public:
     LocalImage(std::string p, std::optional<std::string> n = std::nullopt);
     std::optional<UploadResult> resolve(ImageService& service) override;
     std::string getCacheKey() override;
@@ -46,7 +49,8 @@ public:
 
 class RawImage : public RpcImage {
     std::string key;
-public:
+
+  public:
     explicit RawImage(std::string k) : key(std::move(k)) {}
     std::optional<UploadResult> resolve(ImageService&) override;
     std::string getCacheKey() override;
@@ -54,10 +58,11 @@ public:
 
 class ApplicationImage : public RpcImage {
     std::string name;
-public:
+
+  public:
     explicit ApplicationImage(std::string n) : name(std::move(n)) {}
     std::optional<UploadResult> resolve(ImageService&) override;
     std::string getCacheKey() override;
 };
 
-}
+} // namespace hieuxyz::rpc

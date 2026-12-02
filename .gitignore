@@ -35,3 +35,5 @@ example_main
 Thumbs.db
 .env
 .env.*
+.deps/
+build*/

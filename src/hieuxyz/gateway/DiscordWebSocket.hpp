@@ -1,84 +1,82 @@
 #pragma once
-#include <string>
-#include <memory>
-#include <functional>
-#include <vector>
-#include <boost/beast/core.hpp>
-#include <boost/beast/websocket.hpp>
-#include <boost/beast/ssl.hpp>
-#include <boost/asio/strand.hpp>
-#include <boost/asio/ip/tcp.hpp>
-#include "entities/types.hpp"
 #include "entities/identify.hpp"
-#include <zlib.h>
+#include "entities/types.hpp"
+#include <boost/asio/ssl/context.hpp>
+#include <boost/asio/steady_timer.hpp>
+#include <boost/asio/strand.hpp>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
 
 namespace hieuxyz::gateway {
-
-namespace beast = boost::beast;
-namespace http = beast::http;
-namespace websocket = beast::websocket;
 namespace net = boost::asio;
 namespace ssl = boost::asio::ssl;
-using tcp = boost::asio::ip::tcp;
 
 struct DiscordWebSocketOptions {
-    bool alwaysReconnect;
+    /// Retry normal close code 1000 as well as transient failures.
+    bool alwaysReconnect = false;
+    /// Optional OS, browser and device sent during IDENTIFY.
     std::optional<entities::ClientProperties> properties;
-    uint64_t connectionTimeout;
+    /// Per-attempt deadline through READY/RESUMED, in milliseconds.
+    uint64_t connectionTimeout = 30000;
+    /// Gateway endpoint; TLS peer and hostname verification remain enabled.
+    std::string gatewayUrl = "wss://gateway.discord.gg/";
+    /// Initial retry delay in milliseconds.
+    uint64_t reconnectDelay = 5000;
+    /// Maximum retry delay in milliseconds.
+    uint64_t maxReconnectDelay = 60000;
 };
 
 /**
  * @class DiscordWebSocket
- * @brief Manages WebSocket connection to Discord Gateway using Boost.Beast and SSL.
- * Handles heartbeating, identification, resuming, and zlib decompression.
+ * @brief Manages Discord Gateway authentication, heartbeats and session resumption.
+ * Uses Boost.Beast and TLS, with bounded zlib payload decompression.
+ * All state and IO run on one strand; each attempt owns its socket and buffers.
  */
 class DiscordWebSocket : public std::enable_shared_from_this<DiscordWebSocket> {
-public:
-    DiscordWebSocket(net::io_context& ioc, ssl::context& ctx, std::string token, DiscordWebSocketOptions options, std::function<void(entities::DiscordUser)> onReady);
+  public:
+    /**
+     * @brief Create a gateway without connecting. Own it through shared_ptr.
+     * @param ioc IO context to run connection callbacks.
+     * @param ctx TLS context, which must outlive this gateway.
+     * @param token Discord user authentication token.
+     * @param options Connection, identify and retry settings.
+     * @param onReady Called after READY with the authenticated user.
+     * @param onError Called on a terminal connection error.
+     * @throws std::invalid_argument If the token or timeout settings are invalid.
+     */
+    DiscordWebSocket(net::io_context& ioc, ssl::context& ctx, std::string token,
+                     DiscordWebSocketOptions options,
+                     std::function<void(entities::DiscordUser)> onReady,
+                     std::function<void(std::string)> onError = {});
     ~DiscordWebSocket();
-
+    /// Start connecting, resuming an existing session when possible. Repeated calls are safe.
     void connect();
+    /// Close the socket; force disables retries even with alwaysReconnect enabled.
     void close(bool force = false);
+    /// Queue the latest presence for sending when ready and replay after reconnect.
     void sendActivity(entities::PresenceUpdatePayload presence);
 
-private:
-    net::io_context& ioc_;
+  private:
+    struct Connection;
     ssl::context& ctx_;
-    std::unique_ptr<websocket::stream<beast::ssl_stream<beast::tcp_stream>>> ws_;
     net::strand<net::io_context::executor_type> strand_;
-    tcp::resolver resolver_;
-    beast::flat_buffer buffer_;
+    std::shared_ptr<Connection> connection_;
+    std::shared_ptr<net::steady_timer> retryTimer_;
     std::string token_;
     DiscordWebSocketOptions options_;
-    std::function<void(entities::DiscordUser)> onReadyCallback_;
-    std::string sessionId_;
-    std::string resumeUrl_;
+    std::function<void(entities::DiscordUser)> onReady_;
+    std::function<void(std::string)> onError_;
+    std::optional<entities::DiscordUser> user_;
+    std::string sessionId_, resumeUrl_;
     std::optional<uint64_t> sequence_;
-    bool heartbeating_ = false;
-    std::shared_ptr<net::steady_timer> heartbeatTimer_;
-    uint64_t heartbeatIntervalMs_ = 0;
-    bool lastHeartbeatAck_ = true;
-    bool isReconnecting_ = false;
-    bool permanentClose_ = false;
-    z_stream zstream_;
-    bool zlibInitialized_ = false;
-    std::vector<char> zlibBuffer_;
-    void on_resolve(beast::error_code ec, tcp::resolver::results_type results);
-    void on_connect(beast::error_code ec, tcp::resolver::results_type::endpoint_type ep);
-    void on_ssl_handshake(beast::error_code ec);
-    void on_handshake(beast::error_code ec);
-    void on_read(beast::error_code ec, std::size_t bytes_transferred);
-    void on_write(beast::error_code ec, std::size_t bytes_transferred);
-    void on_close(beast::error_code ec);
-    void processMessage(const std::string& msg);
-    void startHeartbeat(uint64_t interval);
-    void on_heartbeat(beast::error_code ec);
-    void sendHeartbeat();
-    void identify();
-    void resume();
-    void sendJson(const nlohmann::json& j);
-    bool shouldReconnect(int code);
-    std::string decompress(const char* data, size_t len);
+    std::optional<nlohmann::json> presence_;
+    bool active_ = false, permanentClose_ = false;
+    uint64_t retryDelay_ = 5000;
+    void begin();
+    void finish(const std::shared_ptr<Connection>&, int code);
+    void processMessage(const std::shared_ptr<Connection>&, const std::string&);
+    void sendJson(const nlohmann::json&);
 };
-
-}
+} // namespace hieuxyz::gateway

@@ -17,10 +17,12 @@
 
 ## Requirements
 
+See [API reference](docs/api.md) for options and connection behavior.
+
 - **C++20 Compiler** (GCC, Clang, MSVC)
 - **CMake 3.20+**
 - **Dependencies** (Must be installed on system):
-  - Boost (Asio, Beast, URL)
+  - Boost (Asio and Beast headers; Boost.URL is not required)
   - OpenSSL
   - ZLib
   - LibCurl
@@ -115,7 +117,7 @@ int main() {
         .alwaysReconnect = true
     });
 
-    // Connect (Async)
+    // Connect and block until READY (network IO runs on an internal thread)
     client->run();
 
     // Update Presence
@@ -192,10 +194,11 @@ musicRpc->setName("Spotify")
 ### Class `Client`
 
 - `Client::create(ClientOptions)`: Creates a `std::shared_ptr<Client>`.
-- `client->run()`: Connects to the Gateway.
+- `client->run()`: Blocks until READY, or throws on a terminal initial error.
 - `client->close(bool force)`: Closes connection.
 - `client->rpc`: Access the default `HieuxyzRPC` builder.
 - `client->createRPC()`: Creates a new `HieuxyzRPC` instance.
+- `client->removeRPC(instance)`: Removes and destroys one builder.
 
 ### Class `HieuxyzRPC`
 
@@ -204,7 +207,7 @@ Builder class for Rich Presence. Methods are chainable.
 - `.setName(string)`: Activity name.
 - `.setDetails(string)`: Activity details.
 - `.setState(string)`: Activity state.
-- `.setType(int)`: 0 (Play), 1 (Stream), 2 (Listen), 3 (Watch), 5 (Compete).
+- `.setType(int | ActivityType | string)`: playing, streaming, listening, watching, custom, competing (0–5).
 - `.setTimestamps(start, end)`: Unix timestamps in ms.
 - `.setParty(current, max, id)`: Set party size and ID.
 - `.setLargeImage(source, text)`: `source` can be a URL, Asset Key, or `RpcImage`.

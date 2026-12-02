@@ -3,6 +3,9 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(POLICY CMP0167)
     cmake_policy(SET CMP0167 OLD)
 endif()
+if(POLICY CMP0144)
+    cmake_policy(SET CMP0144 NEW)
+endif()
 
 project(hieuxyz_rpc VERSION 0.0.2 LANGUAGES CXX)
 
@@ -14,8 +17,6 @@ endif()
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
-
-add_compile_options(-Os -g0 -ffunction-sections -fdata-sections)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -34,6 +35,25 @@ add_library(${PROJECT_NAME}
     src/hieuxyz/rpc/ImageService.cpp
     src/hieuxyz/rpc/RpcImage.cpp
 )
+
+target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_20)
+option(HIEUXYZ_ENABLE_SANITIZERS "Enable address and undefined behavior sanitizers" OFF)
+if(HIEUXYZ_ENABLE_SANITIZERS AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(${PROJECT_NAME} PUBLIC -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(${PROJECT_NAME} PUBLIC -fsanitize=address,undefined)
+endif()
+option(HIEUXYZ_WARNINGS_AS_ERRORS "Treat library compiler warnings as errors" ON)
+if(MSVC)
+    target_compile_options(${PROJECT_NAME} PRIVATE /W4 /permissive-)
+    if(HIEUXYZ_WARNINGS_AS_ERRORS)
+        target_compile_options(${PROJECT_NAME} PRIVATE /WX)
+    endif()
+elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic -Wswitch-enum)
+    if(HIEUXYZ_WARNINGS_AS_ERRORS)
+        target_compile_options(${PROJECT_NAME} PRIVATE -Werror)
+    endif()
+endif()
 
 target_compile_definitions(${PROJECT_NAME} PUBLIC
     BOOST_ASIO_HEADER_ONLY

@@ -1,23 +1,22 @@
 #pragma once
-#include <memory>
-#include <functional>
-#include <thread>
-#include <mutex>
-#include <map>
-#include <atomic>
-#include <condition_variable>
+#include "../gateway/entities/types.hpp"
 #include "ImageService.hpp"
 #include "RpcImage.hpp"
-#include "../gateway/entities/types.hpp"
+#include <atomic>
+#include <condition_variable>
+#include <functional>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <set>
+#include <thread>
 
 namespace hieuxyz::rpc {
 
 using UpdateCallback = std::function<void()>;
 using namespace hieuxyz::gateway::entities;
 
-enum class DiscordPlatform {
-    Desktop, Android, Ios, Samsung, Xbox, Ps4, Ps5, Embedded
-};
+enum class DiscordPlatform { Desktop, Android, Ios, Samsung, Xbox, Ps4, Ps5, Embedded };
 
 /**
  * @class HieuxyzRPC
@@ -25,7 +24,7 @@ enum class DiscordPlatform {
  * This class uses the Builder pattern, allowing methods to be chained.
  */
 class HieuxyzRPC {
-public:
+  public:
     HieuxyzRPC(ImageService& imageService, UpdateCallback onUpdate);
     ~HieuxyzRPC();
 
@@ -62,6 +61,12 @@ public:
      * @return Reference to self for chaining.
      */
     HieuxyzRPC& setType(int type);
+    /// Set a case-insensitive activity name; unknown names fall back to Playing.
+    HieuxyzRPC& setType(const std::string& type);
+    /// Select a supported activity type using enum autocomplete.
+    HieuxyzRPC& setType(ActivityType type) {
+        return setType(static_cast<int>(type));
+    }
 
     /**
      * @brief Set a start and/or end timestamp for the activity.
@@ -86,7 +91,8 @@ public:
      * @param text Text displayed when hovering over image.
      * @return Reference to self for chaining.
      */
-    HieuxyzRPC& setLargeImage(std::shared_ptr<RpcImage> img, std::optional<std::string> text = std::nullopt);
+    HieuxyzRPC& setLargeImage(std::shared_ptr<RpcImage> img,
+                              std::optional<std::string> text = std::nullopt);
 
     /**
      * @brief Set large image and its caption text using a raw string or URL.
@@ -94,7 +100,8 @@ public:
      * @param text Text displayed when hovering over image.
      * @return Reference to self for chaining.
      */
-    HieuxyzRPC& setLargeImage(const std::string& source, std::optional<std::string> text = std::nullopt);
+    HieuxyzRPC& setLargeImage(const std::string& source,
+                              std::optional<std::string> text = std::nullopt);
 
     /**
      * @brief Set the small image and its caption text.
@@ -102,7 +109,8 @@ public:
      * @param text Text displayed when hovering over image.
      * @return Reference to self for chaining.
      */
-    HieuxyzRPC& setSmallImage(std::shared_ptr<RpcImage> img, std::optional<std::string> text = std::nullopt);
+    HieuxyzRPC& setSmallImage(std::shared_ptr<RpcImage> img,
+                              std::optional<std::string> text = std::nullopt);
 
     /**
      * @brief Set the small image and its caption text using a raw string or URL.
@@ -110,7 +118,8 @@ public:
      * @param text Text displayed when hovering over image.
      * @return Reference to self for chaining.
      */
-    HieuxyzRPC& setSmallImage(const std::string& source, std::optional<std::string> text = std::nullopt);
+    HieuxyzRPC& setSmallImage(const std::string& source,
+                              std::optional<std::string> text = std::nullopt);
 
     /**
      * @brief Set clickable buttons for RPC (up to 2). This will overwrite any existing buttons.
@@ -147,6 +156,8 @@ public:
      * @return Reference to self for chaining.
      */
     HieuxyzRPC& setPlatform(const std::string& platform);
+    /// Select a platform using enum autocomplete.
+    HieuxyzRPC& setPlatform(DiscordPlatform platform);
 
     /**
      * @brief Set activity flags. Use the ActivityFlags struct for convenience.
@@ -169,7 +180,8 @@ public:
      * @param match Secret for matching.
      * @return Reference to self for chaining.
      */
-    HieuxyzRPC& setSecrets(std::optional<std::string> join, std::optional<std::string> spectate, std::optional<std::string> match);
+    HieuxyzRPC& setSecrets(std::optional<std::string> join, std::optional<std::string> spectate,
+                           std::optional<std::string> match);
 
     /**
      * @brief Marks the activity as a joinable instance for the game.
@@ -200,12 +212,12 @@ public:
     /**
      * @brief Builds and sends the presence payload to Discord.
      */
-    void build(); 
+    void build();
 
     /**
      * @brief Alias for build().
      */
-    void updateRPC(); 
+    void updateRPC();
 
     /**
      * @brief Clears the Rich Presence from the user's profile and resets the builder.
@@ -222,6 +234,12 @@ public:
      * Stops renewal timers and clears memory.
      */
     void destroy();
+    /// Stop periodic attachment renewal while retaining cached assets.
+    void stopBackgroundRenewal();
+    /// Return the resolved large-image URL, or nullopt before resolution.
+    std::optional<std::string> largeImageUrl();
+    /// Return the resolved small-image URL, or nullopt before resolution.
+    std::optional<std::string> smallImageUrl();
 
     /**
      * @brief Internal method to construct the Activity object.
@@ -229,10 +247,12 @@ public:
      */
     std::optional<Activity> buildActivity();
 
-private:
-    ImageService& imageService;
+  private:
+    ImageService imageService;
     UpdateCallback onUpdate;
     Activity activity;
+    std::set<std::string> activityFields;
+    mutable std::recursive_mutex stateMutex;
     std::string status = "online";
     std::string applicationId = "1416676323459469363";
 
@@ -248,16 +268,17 @@ private:
     std::map<std::string, std::map<std::string, std::string>> applicationAssetsCache;
     std::mutex cacheMutex;
     const size_t MAX_CACHE_SIZE = 50;
-    std::jthread renewalThread;
     std::condition_variable renewalCv;
     std::mutex renewalMutex;
+    std::jthread renewalThread;
 
     std::string sanitize(const std::string& str, size_t len = 128);
     void startBackgroundRenewal();
     std::optional<uint64_t> getExpiryTime(const std::string& assetKey);
     std::string renewAssetIfNeeded(const std::string& cacheKey, const std::string& assetKey);
     void ensureAppAssetsLoaded();
-    std::optional<std::string> resolveImage(std::shared_ptr<RpcImage> img);
+    std::optional<std::string> resolveImage(const std::shared_ptr<RpcImage>& img);
+    std::optional<std::string> imageUrl(const std::shared_ptr<RpcImage>& img);
 };
 
-}
+} // namespace hieuxyz::rpc

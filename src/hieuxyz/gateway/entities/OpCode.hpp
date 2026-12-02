@@ -19,4 +19,4 @@ enum class OpCode : int {
     HEARTBEAT_ACK = 11
 };
 
-}
+} // namespace hieuxyz::gateway::entities
